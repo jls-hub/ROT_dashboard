@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Right-Wing Organization Tracker — Democracy Forward</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --navy:#0d1b36;
+  --navy-light:#ffffff;
+  --navy-mid:#ddf0f5;
+  --teal:#007a6e;
+  --teal-dim:#005f56;
+  --cyan:#0e9fc4;
+  --cyan-light:#29b6d8;
+  --white:#0d1b36;
+  --offwhite:#1d3a56;
+  --muted:#4a6a80;
+  --border:#c0dce8;
+  --border-bright:#007a6e;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Outfit',system-ui,sans-serif;background:#d6eaf5;color:#0d1b36;min-height:100vh}
+.page{max-width:960px;margin:0 auto;padding:2rem 1.5rem}
+
+/* header */
+.hdr{margin-bottom:2rem;border-bottom:2px solid #0d1b36;padding-bottom:1.5rem}
+.hdr-top{display:flex;align-items:center;gap:12px;margin-bottom:.75rem}
+.df-logo{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--teal);letter-spacing:.08em;text-transform:uppercase}
+.df-logo svg{flex-shrink:0}
+.hdr h1{font-size:24px;font-weight:800;color:#0d1b36;line-height:1.2;margin-bottom:.4rem}
+.hdr p{font-size:13px;color:#4a6a80;line-height:1.6;max-width:620px}
+
+/* tabs */
+.tabs{display:flex;gap:0;margin-bottom:1.5rem;border-bottom:2px solid #c0dce8}
+.tab{padding:9px 18px;font-size:13px;font-weight:500;color:#4a6a80;cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-2px;font-family:inherit;letter-spacing:.01em;transition:color .15s}
+.tab:hover{color:#0d1b36}
+.tab.on{color:#007a6e;font-weight:700;border-bottom-color:#007a6e}
+.view{display:none}.view.on{display:block}
+
+/* two-col layout */
+.two-col{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px;align-items:start}
+
+/* panel */
+.panel{background:#ffffff;border:1px solid #c0dce8;border-radius:4px;padding:1.1rem;min-height:300px}
+.panel-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:260px;gap:10px}
+.panel-empty svg{opacity:.3}
+.panel-empty p{font-size:12px;color:#4a6a80;text-align:center;line-height:1.6}
+
+/* detail panel pieces */
+.pstat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #e0eef5;font-size:12px}
+.pstat:last-of-type{border-bottom:none}
+.pstat .l{color:#4a6a80}
+.pstat .v{font-weight:600;color:#0d1b36;text-align:right;max-width:130px}
+.psec-title{font-size:10px;font-weight:700;color:#007a6e;text-transform:uppercase;letter-spacing:.08em;margin:12px 0 6px}
+.pname{font-size:13px;font-weight:700;color:#0d1b36;margin-bottom:5px;line-height:1.3}
+.badge{display:inline-block;font-size:11px;padding:2px 10px;border-radius:2px;margin-bottom:12px;font-weight:600;letter-spacing:.02em}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.prow{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;color:#1d3a56}
+.prow .pc{margin-left:auto;font-size:11px;color:#4a6a80}
+
+/* filters */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
+.filters label{font-size:11px;font-weight:700;color:#007a6e;text-transform:uppercase;letter-spacing:.06em}
+select{font-size:12px;padding:5px 10px;border:1px solid #c0dce8;border-radius:3px;background:#ffffff;color:#0d1b36;cursor:pointer;font-family:inherit}
+select:focus{outline:1px solid #007a6e;outline-offset:1px}
+
+/* map */
+.map-wrap{background:#ddf0f5;border:1px solid #c0dce8;border-radius:4px;overflow:hidden}
+.map-wrap svg{display:block;width:100%}
+.map-hint{font-size:11px;color:#4a6a80;padding:6px 12px 4px}
+.leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#4a6a80;align-items:center;padding:0 12px 10px}
+.ls{width:11px;height:11px;border-radius:1px;display:inline-block}
+
+/* metrics */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.5rem}
+.metric{background:#ffffff;border:1px solid #c0dce8;border-left:3px solid #007a6e;border-radius:3px;padding:.85rem 1rem}
+.metric .ml{font-size:10px;font-weight:700;color:#007a6e;margin-bottom:5px;text-transform:uppercase;letter-spacing:.07em}
+.metric .mv{font-size:22px;font-weight:800;color:#0d1b36}
+
+/* bar list */
+.bar-list{display:flex;flex-direction:column;gap:4px}
+.bar-item{display:flex;align-items:center;gap:8px;cursor:pointer;padding:5px 7px;border-radius:3px;border:1px solid transparent;transition:all .12s}
+.bar-item:hover{background:#ddf0f5;border-color:#c0dce8}
+.bar-item.sel{background:#ddf0f5;border-color:#007a6e}
+.bl{font-size:11px;color:#4a6a80;width:160px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{flex:1;height:11px;background:#ddf0f5;border-radius:2px;overflow:hidden}
+.bf{height:100%;border-radius:2px;transition:width .4s ease}
+.bv{font-size:11px;color:#4a6a80;min-width:28px;text-align:right}
+
+/* time buttons */
+.time-row{display:flex;gap:3px}
+.tbtn{padding:4px 10px;font-size:11px;font-weight:600;border:1px solid #c0dce8;border-radius:2px;background:#ffffff;color:#4a6a80;cursor:pointer;font-family:inherit;transition:all .12s;letter-spacing:.02em}
+.tbtn:hover{border-color:#007a6e;color:#007a6e}
+.tbtn.on{background:#0d1b36;color:#ffffff;border-color:#0d1b36}
+
+/* section headers */
+.sec-hdr{font-size:13px;font-weight:700;color:#0d1b36;margin:1.25rem 0 .75rem;display:flex;align-items:center;gap:8px}
+.sec-hdr::before{content:'';display:inline-block;width:3px;height:14px;background:#007a6e;border-radius:1px;flex-shrink:0}
+
+/* donut cards */
+.donut-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.5rem}
+.dcard{background:#ffffff;border:1px solid #c0dce8;border-radius:4px;padding:.9rem}
+.dcard h4{font-size:10px;font-weight:700;color:#007a6e;margin-bottom:10px;text-transform:uppercase;letter-spacing:.08em}
+.dcard-body{display:flex;gap:10px;align-items:center}
+.donut-wrap{position:relative;width:88px;height:88px;flex-shrink:0}
+.dlegend{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.dleg-row{display:flex;align-items:center;gap:5px;font-size:11px;color:#4a6a80;cursor:pointer;padding:3px 5px;border-radius:3px;transition:all .12s}
+.dleg-row:hover{background:#ddf0f5;color:#0d1b36}
+.dleg-row.sel{background:var(--navy-mid);color:var(--teal)}
+
+/* issue pills */
+.issue-pills{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:1rem}
+.ipill{padding:5px 12px;font-size:11px;font-weight:600;border:1px solid #c0dce8;border-radius:2px;background:#ffffff;color:#4a6a80;cursor:pointer;font-family:inherit;transition:all .12s;letter-spacing:.02em}
+.ipill:hover{border-color:#007a6e;color:#007a6e}
+.ipill.on{background:#0d1b36;color:#ffffff;border-color:#0d1b36}
+
+/* network */
+.net-box{background:#ddf0f5;border:1px solid #c0dce8;border-radius:4px;overflow:hidden}
+.net-box svg{display:block;width:100%}
+.net-leg{display:flex;gap:1.2rem;flex-wrap:wrap;font-size:11px;color:#4a6a80;margin-top:10px}
+.net-leg span{display:flex;align-items:center;gap:5px}
+
+/* learn btn */
+.learn-btn{margin-top:14px;width:100%;font-size:12px;font-weight:700;padding:8px 0;border:1px solid #007a6e;border-radius:3px;background:transparent;cursor:pointer;font-family:inherit;color:#007a6e;letter-spacing:.04em;text-transform:uppercase;transition:all .15s}
+.learn-btn:hover{background:#007a6e;color:#ffffff}
+
+/* cyan highlight labels (like the PDF section labels) */
+.highlight-label{display:inline-block;background:#0e9fc4;color:#ffffff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:1px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="hdr">
+  <h1>Right-Wing Organization Tracker</h1>
+  <p>Tracking how right-wing legal and advocacy organizations collaborate to attack fundamental rights across issues, states, and judicial circuits.</p>
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="tab on" onclick="switchTab('map')" role="tab">Map view</button>
+  <button class="tab" onclick="switchTab('activity')" role="tab">Activity view</button>
+  <button class="tab" onclick="switchTab('networks')" role="tab">Right-wing networks</button>
+</div>
+
+<!-- MAP VIEW -->
+<div id="vmap" class="view on">
+  <div class="filters">
+    <label>Issue:</label>
+    <select id="mIssue" onchange="rebuildMapData()">
+      <option value="all">All issues</option>
+      <option value="Education">Education</option>
+      <option value="LGBTQ+">LGBTQ+</option>
+      <option value="Reproductive rights">Reproductive rights</option>
+      <option value="Immigration">Immigration</option>
+      <option value="Voting rights">Voting rights</option>
+      <option value="Religious liberty">Religious liberty</option>
+    </select>
+    <label>Action:</label>
+    <select id="mAction" onchange="rebuildMapData()">
+      <option value="all">All types</option>
+      <option value="Litigation">Litigation</option>
+      <option value="Legislation">Legislation</option>
+      <option value="Complaints">OCR/SPPO complaints</option>
+      <option value="Demand letters">Demand letters</option>
+    </select>
+    <label>Org:</label>
+    <select id="mOrg" onchange="rebuildMapData()">
+      <option value="all">All orgs</option>
+      <option value="ADF">Alliance Defending Freedom</option>
+      <option value="PLF">Pacific Legal Foundation</option>
+      <option value="WILL">Wisconsin Inst. for Law & Liberty</option>
+      <option value="NCLA">New Civil Liberties Alliance</option>
+      <option value="ALEC">ALEC</option>
+    </select>
+  </div>
+  <div class="two-col">
+    <div>
+      <div class="map-wrap">
+        <svg id="usmap" viewBox="0 0 960 600" role="img" aria-label="US map showing tracked action counts by state"></svg>
+        <div class="map-hint" id="mapHint">Click any state for details.</div>
+        <div class="leg">
+          <span style="color:var(--muted);font-size:11px;margin-right:4px">Actions:</span>
+          <span class="ls" style="background:#162040;border:1px solid #1e3058"></span><span>0</span>
+          <span class="ls" style="background:#0a3a5c"></span><span>1–5</span>
+          <span class="ls" style="background:#006b8a"></span><span>6–15</span>
+          <span class="ls" style="background:#00a0b8"></span><span>16–30</span>
+          <span class="ls" style="background:#00d4aa"></span><span>31–50</span>
+          <span class="ls" style="background:#a8dff0"></span><span>50+</span>
+        </div>
+      </div>
+    </div>
+    <div class="panel" id="mapPanel">
+      <div class="panel-empty" id="mapEmpty">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#007a6e" stroke-width="1.5"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+        <p>Click a state to see<br>action details</p>
+      </div>
+      <div id="mapDetail" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ACTIVITY VIEW -->
+<div id="vactivity" class="view">
+  <div class="metrics">
+    <div class="metric"><div class="ml">Tracked orgs</div><div class="mv">107</div></div>
+    <div class="metric"><div class="ml">Total actions</div><div class="mv" id="actTotal">2,840</div></div>
+    <div class="metric"><div class="ml">Issues covered</div><div class="mv">6</div></div>
+  </div>
+  <div class="filters">
+    <label>Time window:</label>
+    <div class="time-row">
+      <button class="tbtn on" onclick="setTime('all',this)">All time</button>
+      <button class="tbtn" onclick="setTime('5y',this)">5 years</button>
+      <button class="tbtn" onclick="setTime('1y',this)">1 year</button>
+      <button class="tbtn" onclick="setTime('6m',this)">6 months</button>
+    </div>
+  </div>
+  <div class="two-col" style="margin-bottom:1.5rem">
+    <div>
+      <div class="sec-hdr">Top organizations — click to explore</div>
+      <div class="bar-list" id="orgBars"></div>
+    </div>
+    <div class="panel" id="actPanel">
+      <div class="panel-empty" id="actEmpty">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#007a6e" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M9 21V9"/></svg>
+        <p>Click an organization<br>to see its profile</p>
+      </div>
+      <div id="actDetail" style="display:none"></div>
+    </div>
+  </div>
+  <div class="sec-hdr">Issues and action types — click slices for details</div>
+  <div class="donut-row">
+    <div class="dcard">
+      <h4>Actions by issue</h4>
+      <div class="dcard-body">
+        <div class="donut-wrap"><canvas id="issueDonut" role="img" aria-label="Actions by issue">Education 28%, LGBTQ+ 22%, Reproductive rights 18%, Immigration 14%, Voting rights 11%, Religious liberty 7%.</canvas></div>
+        <div class="dlegend" id="issueLeg"></div>
+      </div>
+    </div>
+    <div class="dcard">
+      <h4>Actions by type</h4>
+      <div class="dcard-body">
+        <div class="donut-wrap"><canvas id="actionDonut" role="img" aria-label="Actions by type">Litigation 45%, Legislation 25%, OCR/SPPO 15%, Demand letters 10%, Policy 5%.</canvas></div>
+        <div class="dlegend" id="actionLeg"></div>
+      </div>
+    </div>
+  </div>
+  <div class="sec-hdr">Filter by issue — most active orgs and tactics</div>
+  <div class="issue-pills" id="issuePills"></div>
+  <div class="two-col" id="issueDetail"></div>
+</div>
+
+<!-- NETWORKS VIEW -->
+<div id="vnetworks" class="view">
+  <div class="two-col">
+    <div>
+      <div class="net-box">
+        <svg id="netsvg" viewBox="0 0 520 400" role="img" aria-label="Co-filing network of right-wing organizations"></svg>
+      </div>
+      <div class="net-leg">
+        <span><span style="width:9px;height:9px;border-radius:50%;background:#008f72;display:inline-block"></span>Legal / litigation</span>
+        <span><span style="width:9px;height:9px;border-radius:50%;background:#1478a0;display:inline-block"></span>Policy / advocacy</span>
+        <span><span style="width:9px;height:9px;border-radius:50%;background:#3a6fa8;display:inline-block"></span>Religious liberty</span>
+      </div>
+    </div>
+    <div class="panel" id="netPanel">
+      <div class="panel-empty" id="netEmpty">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#007a6e" stroke-width="1.5"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+        <p>Click an organization<br>to see connections</p>
+      </div>
+      <div id="netDetail" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /page -->
+<script>
+const TC={legal:'#008f72',policy:'#1478a0',religious:'#3a6fa8'};
+const TBG={legal:'rgba(0,212,170,.12)',policy:'rgba(41,182,216,.12)',religious:'rgba(168,223,240,.12)'};
+const TTX={legal:'#00d4aa',policy:'#29b6d8',religious:'#a8dff0'};
+const TL={legal:'Legal / litigation',policy:'Policy / advocacy',religious:'Religious liberty'};
+const PCOLS=['#00d4aa','#29b6d8','#a8dff0','#006b8a','#00a0b8','#0d1b36'];
+
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach((t,i)=>{const ids=['map','activity','networks'];t.classList.toggle('on',ids[i]===id);});
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+  document.getElementById('v'+id).classList.add('on');
+  if(id==='networks')drawNet();
+}
+
+const stateBase={Alabama:8,Alaska:3,Arizona:42,Arkansas:12,California:67,Colorado:28,Connecticut:9,Delaware:4,Florida:89,Georgia:35,Hawaii:5,Idaho:18,Illinois:31,Indiana:22,Iowa:15,Kansas:11,Kentucky:14,Louisiana:19,Maine:7,Maryland:16,Massachusetts:21,Michigan:29,Minnesota:24,Mississippi:10,Missouri:33,Montana:13,Nebraska:9,Nevada:17,'New Hampshire':8,'New Jersey':14,'New Mexico':11,'New York':44,'North Carolina':38,'North Dakota':6,Ohio:36,Oklahoma:19,Oregon:16,Pennsylvania:41,'Rhode Island':5,'South Carolina':23,'South Dakota':7,Tennessee:27,Texas:91,Utah:20,Vermont:4,Virginia:34,Washington:25,'West Virginia':9,Wisconsin:31,Wyoming:6};
+const stateDetail={Texas:{actions:91,topOrgs:['ADF','ALEC','TPPF','JW'],topIssues:['Education','Immigration','Voting'],topTypes:['Litigation','Legislation']},Florida:{actions:89,topOrgs:['ADF','LC','AFL'],topIssues:['LGBTQ+','Education','Reproductive rights'],topTypes:['Litigation','Legislation']},California:{actions:67,topOrgs:['PLF','FIRE','JW'],topIssues:['Education','Immigration','Voting'],topTypes:['Litigation','Complaints']},Arizona:{actions:42,topOrgs:['ADF','PLF','AFL'],topIssues:['Immigration','Education','Voting'],topTypes:['Litigation','Legislation']},Pennsylvania:{actions:41,topOrgs:['FIRE','AFL','JW'],topIssues:['Education','Voting','Free speech'],topTypes:['Litigation','Legislation']},'New York':{actions:44,topOrgs:['FIRE','AFL','NCLA'],topIssues:['Education','Free speech','Immigration'],topTypes:['Litigation','Complaints']},Georgia:{actions:35,topOrgs:['ADF','ALEC','AFL'],topIssues:['Voting','Education','LGBTQ+'],topTypes:['Litigation','Legislation']},Virginia:{actions:34,topOrgs:['FLI','DE','NCLA'],topIssues:['Religious liberty','Education','LGBTQ+'],topTypes:['Litigation','Complaints']},Ohio:{actions:36,topOrgs:['ALEC','PLF','WILL'],topIssues:['Education','Voting','Immigration'],topTypes:['Legislation','Litigation']},Missouri:{actions:33,topOrgs:['ADF','TMS','FLI'],topIssues:['Reproductive rights','Religious liberty','Education'],topTypes:['Litigation','Legislation']}};
+
+function getStateColor(n){
+  if(!n||n===0)return'#ddf0f5';
+  if(n<=5)return'#b8dde8';
+  if(n<=15)return'#72bfd4';
+  if(n<=30)return'#2a9ab8';
+  if(n<=50)return'#007a6e';
+  return'#0d1b36';
+}
+
+const issueMultiplier={all:1,Education:.28,'LGBTQ+':.22,'Reproductive rights':.18,Immigration:.14,'Voting rights':.11,'Religious liberty':.07};
+const actionMultiplier={all:1,Litigation:.45,Legislation:.25,Complaints:.15,'Demand letters':.10};
+const orgMultiplier={all:1,ADF:.11,PLF:.087,WILL:.057,NCLA:.05,ALEC:.071};
+
+function rebuildMapData(){
+  const iss=document.getElementById('mIssue').value;
+  const act=document.getElementById('mAction').value;
+  const org=document.getElementById('mOrg').value;
+  const m=(issueMultiplier[iss]||1)*(actionMultiplier[act]||1)*(orgMultiplier[org]||1)*(act==='all'&&iss==='all'&&org==='all'?1:8);
+  const data={};
+  Object.entries(stateBase).forEach(([s,v])=>data[s]=Math.max(0,Math.round(v*m)));
+  drawMap(data);
+}
+
+function drawMap(data){
+  const svg=d3.select('#usmap');
+  svg.selectAll('*').remove();
+  const proj=d3.geoAlbersUsa().scale(1200).translate([480,300]);
+  const path=d3.geoPath(proj);
+  d3.json('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json').then(us=>{
+    const features=topojson.feature(us,us.objects.states).features;
+    svg.selectAll('path').data(features).join('path')
+      .attr('d',path).attr('stroke','#d6eaf5').attr('stroke-width',.7)
+      .attr('fill',d=>getStateColor(data[d.properties.name]||0))
+      .attr('cursor','pointer')
+      .on('mouseover',function(e,d){d3.select(this).attr('stroke','#00d4aa').attr('stroke-width',1.5);document.getElementById('mapHint').textContent=`${d.properties.name}: ${data[d.properties.name]||0} actions — click for details`;})
+      .on('mouseout',function(){d3.select(this).attr('stroke','#d6eaf5').attr('stroke-width',.7);})
+      .on('click',(e,d)=>showStateDetail(d.properties.name,data[d.properties.name]||0));
+  }).catch(()=>{document.getElementById('mapHint').textContent='Map unavailable — check internet connection.';});
+}
+
+function showStateDetail(name,count){
+  document.getElementById('mapEmpty').style.display='none';
+  const sd=stateDetail[name];
+  const dd=document.getElementById('mapDetail');
+  dd.style.display='block';
+  dd.innerHTML=`<div class="highlight-label">State</div>
+<div class="pname">${name}</div>
+<div class="pstat"><span class="l">Actions tracked</span><span class="v">${count}</span></div>
+${sd?`<div class="pstat"><span class="l">Top orgs</span><span class="v">${sd.topOrgs.slice(0,3).join(', ')}</span></div>
+<div class="pstat"><span class="l">Top issues</span><span class="v">${sd.topIssues.slice(0,2).join(', ')}</span></div>
+<div class="pstat"><span class="l">Action types</span><span class="v">${sd.topTypes.join(', ')}</span></div>`:''}
+<div class="pstat"><span class="l">Federal circuit</span><span class="v">${getCircuit(name)}</span></div>`;
+}
+
+function getCircuit(s){const m={'California':'9th','Texas':'5th','Florida':'11th','New York':'2nd','Pennsylvania':'3rd','Georgia':'11th','Virginia':'4th','Ohio':'6th','Missouri':'8th','Arizona':'9th','Illinois':'7th','Michigan':'6th','Wisconsin':'7th','Minnesota':'8th','Washington':'9th','Oregon':'9th','Colorado':'10th','North Carolina':'4th','South Carolina':'4th','Massachusetts':'1st','Connecticut':'2nd','Maryland':'4th','New Jersey':'3rd','Indiana':'7th','Tennessee':'6th','Alabama':'11th','Louisiana':'5th','Mississippi':'5th','Arkansas':'8th','Iowa':'8th','Nebraska':'8th','Kansas':'10th','Oklahoma':'10th','Utah':'10th','Nevada':'9th','Idaho':'9th','Montana':'9th','Wyoming':'10th','North Dakota':'8th','South Dakota':'8th','Alaska':'9th','Hawaii':'9th','New Mexico':'10th','West Virginia':'4th','Kentucky':'6th','Maine':'1st','New Hampshire':'1st','Vermont':'2nd','Rhode Island':'1st','Delaware':'3rd'};return m[s]||'D.C. Circuit';}
+
+const orgs=[
+  {id:'ADF',label:'Alliance Defending Freedom',type:'legal',actions:312,issues:['LGBTQ+','Education','Reproductive rights'],states:['TX','FL','AZ'],cofiles:['LC','FLI','TMS','FRC','BFR']},
+  {id:'PLF',label:'Pacific Legal Foundation',type:'legal',actions:248,issues:['Property rights','Education','Immigration'],states:['CA','OR','WA'],cofiles:['NCLA','WILL','AFL','FIRE']},
+  {id:'ALEC',label:'Am. Legislative Exchange Council',type:'policy',actions:201,issues:['Education','Voting','Immigration'],states:['TX','FL','GA'],cofiles:['TPPF','JW','FRC','DE']},
+  {id:'FLI',label:'First Liberty Institute',type:'religious',actions:187,issues:['Religious liberty','Education'],states:['TX','VA','DC'],cofiles:['BFR','TMS','ADF']},
+  {id:'WILL',label:'Wisconsin Inst. for Law & Liberty',type:'legal',actions:163,issues:['Education','Voting','Racial equity'],states:['WI','MI','MN'],cofiles:['NCLA','AFL','PLF']},
+  {id:'LC',label:'Liberty Counsel',type:'religious',actions:154,issues:['LGBTQ+','Religious liberty'],states:['FL','VA','TX'],cofiles:['ADF','TMS']},
+  {id:'NCLA',label:'New Civil Liberties Alliance',type:'legal',actions:142,issues:['Admin law','Education','Immigration'],states:['DC','VA','TX'],cofiles:['PLF','WILL','AFL']},
+  {id:'DE',label:'Defending Education',type:'policy',actions:138,issues:['Education','Racial equity'],states:['VA','TX','CA'],cofiles:['ALEC','FIRE']},
+  {id:'AFL',label:'America First Legal',type:'legal',actions:127,issues:['Immigration','Voting','Education'],states:['TX','FL','PA'],cofiles:['JW','NCLA','WILL']},
+  {id:'FIRE',label:'Found. for Ind. Rights & Expr.',type:'legal',actions:119,issues:['Free speech','Education'],states:['PA','NY','CA'],cofiles:['PLF','DE']},
+  {id:'BFR',label:'Becket Fund',type:'religious',actions:108,issues:['Religious liberty','Education'],states:['DC','TX','CA'],cofiles:['FLI','TMS','ADF']},
+  {id:'TMS',label:'Thomas More Society',type:'religious',actions:97,issues:['Reproductive rights','LGBTQ+'],states:['IL','TX','FL'],cofiles:['ADF','LC','FLI','BFR']},
+  {id:'TPPF',label:'Texas Public Policy Foundation',type:'policy',actions:91,issues:['Education','Immigration','Energy'],states:['TX','DC'],cofiles:['ALEC','JW']},
+  {id:'JW',label:'Judicial Watch',type:'policy',actions:88,issues:['Voting','Immigration','Transparency'],states:['CA','FL','PA'],cofiles:['AFL','ALEC','TPPF']},
+  {id:'FRC',label:'Family Research Council',type:'policy',actions:68,issues:['LGBTQ+','Education','Reproductive rights'],states:['DC','FL','TX'],cofiles:['ADF','ALEC']},
+];
+const orgById=Object.fromEntries(orgs.map(o=>[o.id,o]));
+
+function showOrgDetail(org,containerId,emptyId){
+  document.getElementById(emptyId).style.display='none';
+  const d=document.getElementById(containerId);
+  d.style.display='block';
+  d.innerHTML=`<div class="highlight-label">${TL[org.type]}</div>
+<div class="pname">${org.label}</div>
+<div class="pstat"><span class="l">Total actions</span><span class="v">${org.actions.toLocaleString()}</span></div>
+<div class="pstat"><span class="l">Top issues</span><span class="v">${org.issues.slice(0,2).join(', ')}</span></div>
+<div class="pstat"><span class="l">Most active states</span><span class="v">${org.states.join(', ')}</span></div>
+<div class="psec-title">Frequent co-filers</div>
+${org.cofiles.slice(0,4).map(id=>{const o=orgById[id];return o?`<div class="prow"><span class="dot" style="background:${TC[o.type]}"></span><span>${o.label}</span></div>`:''}).join('')}`;
+}
+
+function getOrgData(t){
+  const m={all:1,'5y':.85,'1y':.45,'6m':.22}[t]||1;
+  return orgs.map(o=>({...o,actions:Math.round(o.actions*m)})).sort((a,b)=>b.actions-a.actions);
+}
+
+function renderOrgBars(data){
+  const max=data[0].actions;
+  const c=document.getElementById('orgBars');
+  c.innerHTML='';
+  data.forEach(org=>{
+    const pct=Math.round((org.actions/max)*100);
+    const el=document.createElement('div');
+    el.className='bar-item';
+    el.innerHTML=`<span class="bl" title="${org.label}">${org.label}</span><div class="bt"><div class="bf" style="width:${pct}%;background:${TC[org.type]}"></div></div><span class="bv">${org.actions}</span>`;
+    el.onclick=()=>{document.querySelectorAll('.bar-item').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');showOrgDetail(org,'actDetail','actEmpty');};
+    c.appendChild(el);
+  });
+}
+
+function setTime(t,btn){
+  document.querySelectorAll('.tbtn').forEach(b=>b.classList.remove('on'));btn.classList.add('on');
+  const data=getOrgData(t);
+  document.getElementById('actTotal').textContent=data.reduce((s,o)=>s+o.actions,0).toLocaleString();
+  renderOrgBars(data);
+  document.getElementById('actDetail').style.display='none';
+  document.getElementById('actEmpty').style.display='';
+}
+
+const issueData={labels:['Education','LGBTQ+','Reproductive rights','Immigration','Voting rights','Religious liberty'],data:[28,22,18,14,11,7]};
+const actionData={labels:['Litigation','Legislation','OCR/SPPO complaints','Demand letters','School/local policy'],data:[45,25,15,10,5]};
+
+function buildDonuts(){
+  const mkLeg=(data,legId,onRowClick)=>{
+    const leg=document.getElementById(legId);leg.innerHTML='';
+    data.labels.forEach((lbl,i)=>{
+      const row=document.createElement('div');row.className='dleg-row';
+      row.innerHTML=`<span style="width:8px;height:8px;border-radius:1px;background:${PCOLS[i]};display:inline-block;flex-shrink:0"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${lbl} ${data.data[i]}%</span>`;
+      row.onclick=()=>{document.querySelectorAll('#'+legId+' .dleg-row').forEach(r=>r.classList.remove('sel'));row.classList.add('sel');onRowClick(lbl,data.data[i]);};
+      leg.appendChild(row);
+    });
+  };
+  mkLeg(issueData,'issueLeg',(lbl)=>{const pill=Array.from(document.querySelectorAll('.ipill')).find(p=>p.textContent===lbl);if(pill)pill.click();});
+  mkLeg(actionData,'actionLeg',(lbl)=>{});
+  const opts={responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${c.parsed}%`},bodyColor:'#e8f4f8',backgroundColor:'#0d1b36',borderColor:'#0d1b36',borderWidth:1}}};
+  new Chart(document.getElementById('issueDonut'),{type:'doughnut',data:{labels:issueData.labels,datasets:[{data:issueData.data,backgroundColor:PCOLS,borderWidth:0}]},options:{...opts,onClick:(e,els,chart)=>{if(els.length){const lbl=chart.data.labels[els[0].index];const pill=Array.from(document.querySelectorAll('.ipill')).find(p=>p.textContent===lbl);if(pill)pill.click();}}}});
+  new Chart(document.getElementById('actionDonut'),{type:'doughnut',data:{labels:actionData.labels,datasets:[{data:actionData.data,backgroundColor:PCOLS,borderWidth:0}]},options:opts});
+}
+
+const issueOrgs={Education:[{id:'DE',c:138},{id:'ADF',c:97},{id:'ALEC',c:84},{id:'FLI',c:52},{id:'WILL',c:47}],'LGBTQ+':[{id:'ADF',c:142},{id:'LC',c:118},{id:'TMS',c:87},{id:'FRC',c:74},{id:'FLI',c:61}],'Reproductive rights':[{id:'ADF',c:89},{id:'TMS',c:76},{id:'LC',c:52},{id:'FRC',c:41},{id:'BFR',c:38}],Immigration:[{id:'AFL',c:108},{id:'JW',c:71},{id:'TPPF',c:54},{id:'PLF',c:42},{id:'NCLA',c:38}],'Voting rights':[{id:'JW',c:94},{id:'AFL',c:61},{id:'ALEC',c:48},{id:'WILL',c:39},{id:'PLF',c:28}],'Religious liberty':[{id:'FLI',c:128},{id:'BFR',c:108},{id:'LC',c:97},{id:'ADF',c:88},{id:'TMS',c:71}]};
+const issueActions={Education:{labels:['Legislation','Litigation','OCR/SPPO','Demand letters','Policy'],data:[38,28,18,12,4]},'LGBTQ+':{labels:['Litigation','Legislation','Demand letters','Policy','Complaints'],data:[42,31,14,8,5]},'Reproductive rights':{labels:['Litigation','Legislation','Complaints','Demand letters','Policy'],data:[55,28,8,6,3]},Immigration:{labels:['Litigation','Legislation','Complaints','Policy','Demand letters'],data:[48,33,9,7,3]},'Voting rights':{labels:['Litigation','Legislation','Complaints','Demand letters','Policy'],data:[51,26,12,7,4]},'Religious liberty':{labels:['Litigation','Legislation','Demand letters','Complaints','Policy'],data:[46,24,16,9,5]}};
+
+let detailBarChart;
+function buildIssuePills(){
+  const issues=['Education','LGBTQ+','Reproductive rights','Immigration','Voting rights','Religious liberty'];
+  const c=document.getElementById('issuePills');
+  issues.forEach((iss,i)=>{
+    const b=document.createElement('button');b.className='ipill'+(i===0?' on':'');b.textContent=iss;
+    b.onclick=()=>{document.querySelectorAll('.ipill').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderIssueDetail(iss);};
+    c.appendChild(b);
+  });
+  renderIssueDetail(issues[0]);
+}
+
+function renderIssueDetail(iss){
+  const c=document.getElementById('issueDetail');
+  const orgsD=issueOrgs[iss]||[];const actD=issueActions[iss]||{labels:[],data:[]};
+  const max=orgsD[0]?orgsD[0].c:1;
+  c.innerHTML=`<div><div class="sec-hdr" style="margin-top:0;font-size:12px">Most active orgs on ${iss}</div><div class="bar-list" id="issueOrgBars"></div></div><div><div class="sec-hdr" style="margin-top:0;font-size:12px">Action types</div><div style="position:relative;width:100%;height:${actD.labels.length*36+50}px"><canvas id="issueActChart" role="img" aria-label="Action types for ${iss}"></canvas></div></div>`;
+  const bc=document.getElementById('issueOrgBars');
+  orgsD.forEach((item,i)=>{
+    const o=orgById[item.id];if(!o)return;
+    const pct=Math.round((item.c/max)*100);
+    const el=document.createElement('div');el.className='bar-item';
+    el.innerHTML=`<span class="bl" title="${o.label}">${o.label}</span><div class="bt"><div class="bf" style="width:${pct}%;background:${PCOLS[i]}"></div></div><span class="bv">${item.c}</span>`;
+    el.onclick=()=>showOrgDetail(o,'actDetail','actEmpty');
+    bc.appendChild(el);
+  });
+  if(detailBarChart)detailBarChart.destroy();
+  detailBarChart=new Chart(document.getElementById('issueActChart'),{type:'bar',data:{labels:actD.labels,datasets:[{data:actD.data,backgroundColor:PCOLS,borderWidth:0,borderRadius:2}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{bodyColor:'#e8f4f8',backgroundColor:'#0d1b36',borderColor:'#0d1b36',borderWidth:1}},scales:{x:{ticks:{callback:v=>v+'%',color:'#4a6a80'},grid:{color:'rgba(0,0,0,.07)'}},y:{grid:{display:false},ticks:{color:'#4a6a80',font:{size:11}}}}}});
+}
+
+const netNodes=[
+  {id:'ADF',label:'Alliance Defending Freedom',type:'legal',size:26,actions:312,issues:['LGBTQ+','Education'],cofiles:['LC','FLI','TMS','FRC','BFR']},
+  {id:'PLF',label:'Pacific Legal Foundation',type:'legal',size:21,actions:248,issues:['Property rights','Education'],cofiles:['NCLA','WILL','AFL','FIRE']},
+  {id:'ALEC',label:'ALEC',type:'policy',size:19,actions:201,issues:['Education','Voting'],cofiles:['TPPF','JW','FRC','DE']},
+  {id:'FLI',label:'First Liberty Institute',type:'religious',size:17,actions:187,issues:['Religious liberty'],cofiles:['BFR','TMS','ADF']},
+  {id:'WILL',label:'WILL',type:'legal',size:16,actions:163,issues:['Education','Voting'],cofiles:['NCLA','AFL','PLF']},
+  {id:'LC',label:'Liberty Counsel',type:'religious',size:15,actions:154,issues:['LGBTQ+','Religious liberty'],cofiles:['ADF','TMS']},
+  {id:'NCLA',label:'NCLA',type:'legal',size:14,actions:142,issues:['Admin law','Education'],cofiles:['PLF','WILL','AFL']},
+  {id:'DE',label:'Defending Ed.',type:'policy',size:13,actions:138,issues:['Education'],cofiles:['ALEC','FIRE']},
+  {id:'AFL',label:'Am. First Legal',type:'legal',size:12,actions:127,issues:['Immigration','Voting'],cofiles:['JW','NCLA','WILL']},
+  {id:'FIRE',label:'FIRE',type:'legal',size:12,actions:119,issues:['Free speech'],cofiles:['PLF','DE']},
+  {id:'BFR',label:'Becket Fund',type:'religious',size:11,actions:108,issues:['Religious liberty'],cofiles:['FLI','TMS','ADF']},
+  {id:'TMS',label:'Thomas More',type:'religious',size:11,actions:97,issues:['Reproductive rights'],cofiles:['ADF','LC','FLI','BFR']},
+  {id:'TPPF',label:'TX Pub. Policy',type:'policy',size:10,actions:91,issues:['Education','Immigration'],cofiles:['ALEC','JW']},
+  {id:'JW',label:'Judicial Watch',type:'policy',size:10,actions:88,issues:['Voting','Immigration'],cofiles:['AFL','ALEC','TPPF']},
+  {id:'FRC',label:'Family Research',type:'policy',size:9,actions:68,issues:['LGBTQ+','Education'],cofiles:['ADF','ALEC']},
+];
+const netLinks=[
+  {source:'ADF',target:'LC',value:4},{source:'ADF',target:'FLI',value:3},{source:'ADF',target:'TMS',value:3},{source:'ADF',target:'FRC',value:2},{source:'ADF',target:'BFR',value:2},
+  {source:'PLF',target:'NCLA',value:4},{source:'PLF',target:'WILL',value:3},{source:'PLF',target:'AFL',value:2},{source:'PLF',target:'FIRE',value:2},
+  {source:'ALEC',target:'TPPF',value:4},{source:'ALEC',target:'JW',value:3},{source:'ALEC',target:'FRC',value:3},{source:'ALEC',target:'DE',value:2},
+  {source:'FLI',target:'BFR',value:3},{source:'FLI',target:'TMS',value:2},{source:'WILL',target:'NCLA',value:3},{source:'WILL',target:'AFL',value:2},
+  {source:'LC',target:'TMS',value:2},{source:'JW',target:'AFL',value:3},{source:'DE',target:'FIRE',value:2},{source:'BFR',target:'TMS',value:2},{source:'AFL',target:'NCLA',value:2},
+];
+const netById=Object.fromEntries(netNodes.map(n=>[n.id,n]));
+function getNetPartners(id){return netLinks.filter(l=>(l.source.id||l.source)===id||(l.target.id||l.target)===id).map(l=>{const oid=(l.source.id||l.source)===id?(l.target.id||l.target):(l.source.id||l.source);return{node:netById[oid],cofilings:l.value};}).sort((a,b)=>b.cofilings-a.cofilings);}
+
+let netDrawn=false,linkSel,nodeSel;
+function drawNet(){
+  if(netDrawn)return;netDrawn=true;
+  const W=520,H=400;
+  const svg=d3.select('#netsvg');
+  const sim=d3.forceSimulation(netNodes)
+    .force('link',d3.forceLink(netLinks).id(d=>d.id).distance(75).strength(.35))
+    .force('charge',d3.forceManyBody().strength(-200))
+    .force('center',d3.forceCenter(W/2,H/2))
+    .force('collision',d3.forceCollide().radius(d=>d.size+14));
+  linkSel=svg.append('g').selectAll('line').data(netLinks).join('line').attr('stroke','rgba(0,90,110,.22)').attr('stroke-width',d=>d.value*.7);
+  nodeSel=svg.append('g').selectAll('g').data(netNodes).join('g').attr('cursor','pointer')
+    .on('click',(e,d)=>{e.stopPropagation();selectNetNode(d);})
+    .call(d3.drag().on('start',(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y;}).on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y;}).on('end',(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+  nodeSel.append('circle').attr('r',d=>d.size).attr('fill',d=>TC[d.type]).attr('fill-opacity',.9).attr('stroke','none').attr('class','nc');
+  nodeSel.append('text').text(d=>d.id).attr('text-anchor','middle').attr('dy','.35em').attr('fill','#ffffff').attr('font-size',d=>Math.min(10,d.size*.52)).attr('font-weight','700').attr('pointer-events','none');
+  svg.on('click',()=>{nodeSel.selectAll('.nc').attr('stroke','none').attr('fill-opacity',.9);linkSel.attr('stroke','rgba(0,90,110,.22)').attr('stroke-opacity',1);document.getElementById('netEmpty').style.display='';document.getElementById('netDetail').style.display='none';});
+  sim.on('tick',()=>{
+    linkSel.attr('x1',d=>Math.max(d.source.size,Math.min(W-d.source.size,d.source.x))).attr('y1',d=>Math.max(d.source.size,Math.min(H-d.source.size,d.source.y))).attr('x2',d=>Math.max(d.target.size,Math.min(W-d.target.size,d.target.x))).attr('y2',d=>Math.max(d.target.size,Math.min(H-d.target.size,d.target.y)));
+    nodeSel.attr('transform',d=>`translate(${Math.max(d.size,Math.min(W-d.size,d.x))},${Math.max(d.size,Math.min(H-d.size,d.y))})`);
+  });
+}
+
+function selectNetNode(d){
+  const partners=getNetPartners(d.id).map(p=>p.node.id);
+  nodeSel.selectAll('.nc').attr('stroke',n=>n.id===d.id?'#fff':'none').attr('stroke-width',2).attr('fill-opacity',n=>n.id===d.id?1:partners.includes(n.id)?.9:.2);
+  linkSel.attr('stroke',l=>{const s=l.source.id||l.source,t=l.target.id||l.target;return(s===d.id||t===d.id)?TC[d.type]:'rgba(255,255,255,.03)';}).attr('stroke-opacity',l=>{const s=l.source.id||l.source,t=l.target.id||l.target;return(s===d.id||t===d.id)?.9:.3;});
+  document.getElementById('netEmpty').style.display='none';
+  const nd=document.getElementById('netDetail');nd.style.display='block';
+  const pts=getNetPartners(d.id);
+  nd.innerHTML=`<div class="highlight-label">${TL[d.type]}</div>
+<div class="pname">${d.label}</div>
+<div class="pstat"><span class="l">Total actions</span><span class="v">${d.actions.toLocaleString()}</span></div>
+<div class="pstat"><span class="l">Top issues</span><span class="v">${d.issues.join(', ')}</span></div>
+<div class="pstat"><span class="l">Connections</span><span class="v">${pts.length}</span></div>
+<div class="psec-title">Co-files most with</div>
+${pts.slice(0,4).map(p=>`<div class="prow"><span class="dot" style="background:${TC[p.node.type]}"></span><span>${p.node.label}</span><span class="pc">${p.cofilings*12} cases</span></div>`).join('')}`;
+}
+
+rebuildMapData();
+renderOrgBars(getOrgData('all'));
+buildDonuts();
+buildIssuePills();
+</script>
+</body>
+</html>
